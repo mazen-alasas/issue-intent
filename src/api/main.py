@@ -17,7 +17,7 @@ def create_app(classifier_factory=None) -> FastAPI:
     """Create the API with an injectable classifier factory."""
 
     if classifier_factory is None:
-        backend = os.environ.get("ISSUE_INTENT_BACKEND", "pytorch").lower()
+        backend = os.environ.get("ISSUE_INTENT_BACKEND", "onnx-int8").lower()
         if backend == "pytorch":
             from src.api.inference import IssueClassifier
 
