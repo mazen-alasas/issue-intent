@@ -4,6 +4,14 @@ This document describes the data preparation, preprocessing, shuffling, and trai
 
 It provides the commands and configuration required to reproduce the training pipeline from the repository root.
 
+Before running the workflow, install the optional training dependencies from the repository root:
+
+```bash
+uv sync --extra training
+```
+
+This installs PyTorch, Transformers, and the CUDA 12.6 dependencies configured for Linux x86_64. The core project dependencies remain separate from the training environment.
+
 The project uses the NLBSE 2023 Issue Report Classification dataset with four target classes:
 
 - `bug`
@@ -93,7 +101,7 @@ The transformer training dataset uses the `structured_v1` preprocessing pipeline
 Run:
 
 ```bash
-python -m src.preprocessing.build_dataset
+uv run python -m src.preprocessing.build_dataset
 ```
 
 This generates:
@@ -235,7 +243,7 @@ The training process evaluates the model on the validation set after each epoch 
 Run the following command from the repository root after preparing and shuffling the datasets:
 
 ```bash
-python -m src.models.train_transformer \
+uv run python -m src.models.train_transformer \
     --train data/processed/transformer/train_shuffled.parquet \
     --validation data/processed/structured_v1/validation.parquet \
     --output-dir data/processed/transformer/distilbert \
@@ -266,7 +274,7 @@ To resume training from a previously saved checkpoint, use the same output direc
 For example:
 
 ```bash
-python -m src.models.train_transformer \
+uv run python -m src.models.train_transformer \
     --train data/processed/transformer/train_shuffled.parquet \
     --validation data/processed/structured_v1/validation.parquet \
     --output-dir data/processed/transformer/distilbert \
@@ -452,19 +460,25 @@ Exact numerical reproducibility may vary across hardware, CUDA versions, library
 
 The project uses `uv` for dependency and environment management.
 
-Install the project dependencies:
+Install the optional training dependencies:
 
 ```bash
-uv sync
+uv sync --extra training
 ```
 
-Run the pipeline using:
+Run training commands through `uv run` to use the project environment:
 
 ```bash
 uv run python -m src.models.train_transformer
 ```
 
 The training pipeline uses PyTorch and supports CUDA acceleration when a compatible NVIDIA GPU environment is available.
+
+ONNX export and quantization tools are provided separately through the `onnx-tools` extra. To install both groups:
+
+```bash
+uv sync --extra training --extra onnx-tools
+```
 
 Dependency versions are maintained in `pyproject.toml` and `uv.lock`.
 

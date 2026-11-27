@@ -34,6 +34,8 @@ The training workflow covers:
 - DistilBERT fine-tuning with configurable training parameters.
 - Checkpointing, training resumption, and experiment metadata.
 
+To install the optional training dependencies, run `uv sync --extra training` from the repository root. ONNX export and quantization tools are available separately through the `onnx-tools` extra.
+
 For the complete setup instructions, commands, configuration details, expected artifacts, and recorded training results, see the **[DistilBERT Training Guide](docs/experiments/DISTILBERT_TRAINING.md)**.
 
 Training datasets and checkpoints are generated locally and are not included in the Git repository.
@@ -217,7 +219,7 @@ The preview is normally available at `http://127.0.0.1:4173/`. For the separate 
 
 | Check | Recorded evidence |
 | --- | --- |
-| Python test suite | **372 tests passed** |
+| Python test suite | **377 passed, 1 skipped** |
 | Frontend test suite | **19 Vitest tests passed** |
 | Code quality | Ruff, ESLint, and frontend formatting checks passed locally |
 | Browser ONNX compatibility | 3/3 reference cases matched expected labels |
