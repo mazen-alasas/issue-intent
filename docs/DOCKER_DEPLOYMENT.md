@@ -46,7 +46,7 @@ docker exec issue-intent-onnx-only python -c \
   'import onnxruntime as ort; print(ort.get_available_providers())'
 ```
 
-**Observed:** container startup succeeded, `/health` and `/predict` returned HTTP 200, and the reference input returned `bug` with confidence `0.9955799012318574`. `torch` was absent and `CPUExecutionProvider` was available. The full Python test suite passed **372 tests**.
+**Observed:** container startup succeeded, `/health` and `/predict` returned HTTP 200, and the reference input returned `bug` with confidence `0.9955799012318574`. `torch` was absent and `CPUExecutionProvider` was available. The full Python test suite passed **377 passed, 1 skipped**.
 
 ## Measured image size and HTTP performance
 
@@ -64,11 +64,10 @@ HTTP results used **100 measured requests and 10 warmups per run**, with one sho
 ## Quality gate
 
 ```bash
-uv run ruff check --fix .
-uv run ruff format .
-uv run ruff check .
-uv run ruff format --check .
-uv run pytest -q
+uv sync --frozen --extra training --extra onnx-tools --group dev
+uv run --no-sync ruff check .
+uv run --no-sync ruff format --check .
+uv run --no-sync pytest -q
 git diff --check
 ```
 

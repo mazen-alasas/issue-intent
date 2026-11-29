@@ -24,7 +24,7 @@ The live application uses a GitHub-inspired React editor and runs **ONNX INT8 in
 
 ## Training
 
-The repository includes a reproducible training pipeline for fine-tuning DistilBERT on the prepared NLBSE'23 issue classification dataset.
+The repository includes a documented training pipeline for fine-tuning DistilBERT on the prepared NLBSE'23 issue classification dataset, with reproducible data preparation and configurable training workflows.
 
 The training workflow covers:
 
@@ -34,9 +34,11 @@ The training workflow covers:
 - DistilBERT fine-tuning with configurable training parameters.
 - Checkpointing, training resumption, and experiment metadata.
 
+To install the optional training dependencies, run `uv sync --extra training` from the repository root. ONNX export and quantization tools are available separately through the `onnx-tools` extra.
+
 For the complete setup instructions, commands, configuration details, expected artifacts, and recorded training results, see the **[DistilBERT Training Guide](docs/experiments/DISTILBERT_TRAINING.md)**.
 
-Training datasets and checkpoints are generated locally and are not included in the Git repository.
+Training datasets and generated artifacts are not committed to the Git repository. The trained model and training artifacts are published separately in the [Hugging Face repository](https://huggingface.co/mazenalasas/issue-intent-onnx).
 
 ## Results
 
@@ -73,18 +75,22 @@ The selected DistilBERT checkpoint was evaluated once on the official held-out N
 
 ### Comparison with NLBSE 2023 Baselines
 
-Our DistilBERT model was also evaluated against the baselines reported in the NLBSE 2023 Issue Report Classification challenge.
+Our DistilBERT model was compared with the results reported in the NLBSE 2023 Issue Report Classification competition.
 
 | Model | Official Micro F1 / Accuracy |
 |---|---:|
-| FastText baseline | 85.10% |
-| SGD baseline | 85.20% |
+| FastText official baseline | 85.10% |
+| SGD-based participant model (Laiq) | 85.20% |
 | **Our DistilBERT** | **88.66%** |
-| RoBERTa baseline | 89.06% |
+| RoBERTa official baseline | 89.06% |
 
-Our DistilBERT model outperforms the FastText and SGD baselines by **3.56** and **3.46 percentage points**, respectively, while remaining **0.40 percentage points** below the RoBERTa baseline.
+Our DistilBERT model outperforms the FastText baseline and the SGD-based participant model by **3.56** and **3.46 percentage points**, respectively. It remains **0.40 percentage points** below the RoBERTa baseline.
 
-*Note: These figures are based on the results reported by the competition. They should be interpreted as a reference comparison rather than a controlled experiment, since training configurations and implementation details may differ.*
+**Sources:**
+- [The NLBSE 2023 Tool Competition](https://doi.org/10.1109/NLBSE59153.2023.00010) — official competition baselines and participant results.
+- [An Intelligent Tool for Classifying Issue Reports — Laiq (2023)](https://doi.org/10.1109/NLBSE59153.2023.00010) — SGD-based participant approach.
+
+*Note: This is a reference comparison based on reported competition results, not a controlled experiment. Differences in training configurations, preprocessing, and implementation details may affect the results. Micro F1 equals accuracy for this single-label classification task.*
 
 ### Deployed ONNX INT8 model
 
@@ -217,7 +223,7 @@ The preview is normally available at `http://127.0.0.1:4173/`. For the separate 
 
 | Check | Recorded evidence |
 | --- | --- |
-| Python test suite | **372 tests passed** |
+| Python test suite | **377 passed, 1 skipped** |
 | Frontend test suite | **19 Vitest tests passed** |
 | Code quality | Ruff, ESLint, and frontend formatting checks passed locally |
 | Browser ONNX compatibility | 3/3 reference cases matched expected labels |

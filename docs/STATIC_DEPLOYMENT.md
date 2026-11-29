@@ -73,6 +73,3 @@ The output directory is relative to the configured `frontend` root. Node.js must
 - **Slow first prediction:** expected for a large first download and WASM session startup; distinguish initial download from subsequent cached requests.
 - **Server unavailable:** the browser demo should not depend on FastAPI. Leave `VITE_INFERENCE_BACKEND=browser` in Cloudflare configuration.
 
-## Remaining release tasks
-
-Complete repository cleanup, updated CI coverage, and portfolio/architecture documentation. Keep release checks distinct from the already completed first public deployment; do not claim unmeasured cross-browser support, long-term availability, or new accuracy metrics.

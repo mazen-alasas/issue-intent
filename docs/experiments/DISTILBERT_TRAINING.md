@@ -1,8 +1,16 @@
 # DistilBERT Training — Reproducibility Guide
 
-This document describes the data preparation, preprocessing, shuffling, and training workflow for the DistilBERT model used in the Issue Intent classification project.
+This document describes the data preparation, preprocessing, shuffling, training, and evaluation workflow for the DistilBERT model used in the Issue Intent classification project.
 
-It provides the commands and configuration required to reproduce the training pipeline from the repository root.
+It documents the current training workflow and the provenance of the originally recorded model results. The current pipeline supports repeatable data preparation and deterministic training-data shuffling, but it does not recreate the exact historical training order used for the recorded model.
+
+Before running the workflow, install the optional training dependencies from the repository root:
+
+```bash
+uv sync --extra training
+```
+
+This installs PyTorch, Transformers, and the CUDA 12.6 dependencies configured for Linux x86_64. Core project dependencies remain separate from the training environment.
 
 The project uses the NLBSE 2023 Issue Report Classification dataset with four target classes:
 
@@ -44,9 +52,60 @@ The training pipeline expects the prepared dataset to contain the following colu
 | `body` | GitHub issue description |
 | `labels` | Target classification label |
 
-### 2.1 Prepare the dataset
+### 2.1 Download the raw dataset
 
-The preparation stage processes the original NLBSE 2023 dataset and applies the project's data-quality and deduplication rules.
+Download the official NLBSE'23 training and test datasets:
+
+- [Training dataset](https://tickettagger.blob.core.windows.net/datasets/nlbse23-issue-classification-train.csv.tar.gz)
+- [Official test dataset](https://tickettagger.blob.core.windows.net/datasets/nlbse23-issue-classification-test.csv.tar.gz)
+
+Create the raw data directory:
+
+```bash
+mkdir -p data/raw
+```
+
+Download both archives:
+
+```bash
+curl -L "https://tickettagger.blob.core.windows.net/datasets/nlbse23-issue-classification-train.csv.tar.gz" \
+    -o data/raw/train.tar.gz
+
+curl -L "https://tickettagger.blob.core.windows.net/datasets/nlbse23-issue-classification-test.csv.tar.gz" \
+    -o data/raw/test.tar.gz
+```
+
+Inspect the archive contents before extraction:
+
+```bash
+tar -tzf data/raw/train.tar.gz
+tar -tzf data/raw/test.tar.gz
+```
+
+Extract both archives into `data/raw/`:
+
+```bash
+tar -xzf data/raw/train.tar.gz -C data/raw/
+tar -xzf data/raw/test.tar.gz -C data/raw/
+```
+
+After extraction, ensure the CSV files are available at these expected paths:
+
+```text
+data/raw/
+├── nlbse23-issue-classification-train.csv
+└── nlbse23-issue-classification-test.csv
+```
+
+If the extracted filenames differ, rename the files to match the expected paths.
+
+The training preparation script uses the training CSV by default. The official test set is kept separate and is only used for final evaluation.
+
+The dataset contains issue IDs, labels, titles, bodies, and author associations. See the [official NLBSE'23 dataset repository](https://github.com/nlbse2023/issue-report-classification) for dataset details.
+
+### 2.2 Prepare the dataset
+
+The preparation stage processes the original NLBSE 2023 training dataset and applies the project's data-quality and deduplication rules.
 
 Run:
 
@@ -58,7 +117,7 @@ The prepared dataset is saved under `data/processed/`.
 
 The preparation process handles duplicate records, conflicting labels, and missing values according to the project's data preparation policy.
 
-### 2.2 Create the train/validation split
+### 2.3 Create the train/validation split
 
 Run:
 
@@ -86,14 +145,14 @@ data/processed/
 
 The recorded split contains 1,038,684 training rows and 183,298 validation rows, with no exact text overlap between the two splits.
 
-### 2.3 Structured preprocessing
+### 2.4 Structured preprocessing
 
 The transformer training dataset uses the `structured_v1` preprocessing pipeline.
 
 Run:
 
 ```bash
-python -m src.preprocessing.build_dataset
+uv run python -m src.preprocessing.build_dataset
 ```
 
 This generates:
@@ -230,12 +289,28 @@ The training process evaluates the model on the validation set after each epoch 
 
 ---
 
-## 5. Running Training
+## 5. Recorded Run Provenance
+
+The originally reported DistilBERT training run was performed on Kaggle across two sessions. Training was resumed in the second session using the `--resume` option.
+
+The recorded run used an earlier version of the training-data shuffle implementation. That implementation assigned row numbers using `row_number() OVER ()` without an explicit ordering before applying the seeded shuffle.
+
+The current implementation uses a deterministic ordering based on `title`, `body`, and `labels` before applying the seeded hash-based shuffle.
+
+Consequently, the current shuffle implementation produces a different training-data order from the historical run. Although the current workflow improves reproducibility, it does not recreate the exact training sequence used to obtain the originally reported model results.
+
+The recorded validation and official-test metrics therefore refer to the original saved run artifacts, not to a newly executed run of the current pipeline.
+
+The original training checkpoint and generated datasets are not included in the Git repository. Resuming the historical run requires access to its original training checkpoint and matching dataset artifacts.
+
+---
+
+## 6. Running Training
 
 Run the following command from the repository root after preparing and shuffling the datasets:
 
 ```bash
-python -m src.models.train_transformer \
+uv run python -m src.models.train_transformer \
     --train data/processed/transformer/train_shuffled.parquet \
     --validation data/processed/structured_v1/validation.parquet \
     --output-dir data/processed/transformer/distilbert \
@@ -255,7 +330,7 @@ This command starts a fresh training run.
 
 **Important:** Do not add `--resume` when starting a new experiment.
 
-### 5.1 Resume an interrupted run
+### 6.1 Resume an interrupted run
 
 To resume training from a previously saved checkpoint, use the same output directory and add:
 
@@ -266,7 +341,7 @@ To resume training from a previously saved checkpoint, use the same output direc
 For example:
 
 ```bash
-python -m src.models.train_transformer \
+uv run python -m src.models.train_transformer \
     --train data/processed/transformer/train_shuffled.parquet \
     --validation data/processed/structured_v1/validation.parquet \
     --output-dir data/processed/transformer/distilbert \
@@ -303,7 +378,7 @@ The training checkpoint stores:
 
 The checkpoint is saved after every completed epoch.
 
-### 5.2 Stop after a specific epoch
+### 6.2 Stop after a specific epoch
 
 The optional argument:
 
@@ -317,7 +392,7 @@ This is useful for controlled experiments and staged training.
 
 ---
 
-## 6. Training Artifacts
+## 7. Training Artifacts
 
 The training output directory contains the following artifacts:
 
@@ -357,9 +432,69 @@ The `last.pt` checkpoint is intended for training resumption.
 
 Saving the best inference model does not replace the need to retain the training checkpoint.
 
+### Published Model Artifacts
+
+The trained DistilBERT artifacts are available in the project's [Hugging Face repository](https://huggingface.co/mazenalasas/issue-intent-onnx).
+
+The repository includes:
+
+- `pytorch/`: Best model weights and tokenizer files for inference and evaluation.
+- `training/last.pt`: Full training checkpoint for resuming training.
+- `training/history.json`: Recorded training and validation history.
+- `training/run_config.json`: Recorded training configuration and run status.
+
+The PyTorch inference checkpoint can be downloaded from the `pytorch/` directory. The training checkpoint is stored separately under `training/last.pt`.
+
 ---
 
-## 7. Recorded Training Results
+## 8. Official Test Evaluation
+
+The official test set is prepared separately from the training and validation datasets.
+
+### 8.1 Prepare the official test dataset
+
+After downloading and extracting the official test CSV, run:
+
+```bash
+uv run python -m src.preprocessing.prepare_official_test \
+    --source data/raw/nlbse23-issue-classification-test.csv \
+    --output data/processed/official_test_e4.parquet
+```
+
+This applies the E4 structured preprocessing configuration to the issue bodies and generates a Parquet dataset for evaluation.
+
+### 8.2 Evaluate a trained checkpoint
+
+Run the evaluation script using the best saved inference checkpoint:
+
+```bash
+uv run python -m src.models.evaluate_transformer \
+    --test data/processed/official_test_e4.parquet \
+    --checkpoint data/processed/transformer/distilbert/best \
+    --output-dir data/processed/evaluation/official_test \
+    --batch-size 16 \
+    --max-length 256 \
+    --title-budget 48 \
+    --seed 42 \
+    --device auto
+```
+
+The output directory must not already exist.
+
+The evaluation generates:
+
+- `test_predictions.parquet`
+- `test_metrics.json`
+- `test_classification_report.csv`
+- `test_confusion_matrix.csv`
+
+The evaluation script reports Micro F1, Macro F1, Weighted F1, accuracy, per-class metrics, and inference time.
+
+**Note:** This command documents how to evaluate an available checkpoint. It is not required to reproduce the historical results, and the original checkpoint must be available before running it.
+
+---
+
+## 9. Recorded Training Results
 
 The recorded full training run achieved its best validation Macro F1 at epoch 3.
 
@@ -394,7 +529,7 @@ The official evaluation results are separate from the validation metrics and sho
 
 ---
 
-## 8. Artifact Storage
+## 10. Artifact Storage
 
 Large datasets and model checkpoints are not tracked in Git.
 
@@ -427,50 +562,33 @@ The repository should contain the code and documentation required to regenerate 
 
 ---
 
-## 9. Reproducibility Considerations
+## 11. Reproducibility Considerations
 
-The training pipeline uses explicit random seeds for dataset splitting, data shuffling, model initialization, and transformer data loading.
+The current training workflow uses explicit random seeds for dataset splitting, data shuffling, model initialization, and transformer data loading.
 
-Training checkpoints preserve the model, optimizer, scheduler, and random number generator states to support resuming interrupted training runs.
+Reproducibility applies to the documented data preparation and ordering procedures under compatible inputs and software versions. It does not guarantee bit-for-bit identical model weights or evaluation scores across different hardware and execution environments.
 
-For reproducible experiments, keep the following information:
+Training checkpoints preserve the model, optimizer, scheduler, and random number generator states to support resuming interrupted runs.
+
+For reproducible experiments, retain the following information:
 
 - Git commit hash.
 - Python and dependency versions.
 - CUDA and hardware information.
 - Dataset fingerprints.
+- DuckDB version and shuffle configuration.
 - Training configuration.
 - Training and validation metrics.
 
-Dataset manifests and shuffle reports provide fingerprints for verifying the generated datasets.
+Dataset manifests and shuffle reports provide fingerprints for verifying generated datasets.
 
-Exact numerical reproducibility may vary across hardware, CUDA versions, library versions, and execution environments.
+**Historical run limitation:** The originally recorded DistilBERT run used an earlier non-deterministic shuffle implementation on Kaggle. The current deterministic shuffle implementation produces a different row order. Therefore, the current workflow should not be described as an exact reproduction of the historical training run or its reported metrics.
 
----
-
-## 10. Software Environment
-
-The project uses `uv` for dependency and environment management.
-
-Install the project dependencies:
-
-```bash
-uv sync
-```
-
-Run the pipeline using:
-
-```bash
-uv run python -m src.models.train_transformer
-```
-
-The training pipeline uses PyTorch and supports CUDA acceleration when a compatible NVIDIA GPU environment is available.
-
-Dependency versions are maintained in `pyproject.toml` and `uv.lock`.
+Exact numerical reproducibility may also vary across hardware, CUDA versions, library versions, and execution environments.
 
 ---
 
-## 11. End-to-End Workflow
+## 12. End-to-End Workflow
 
 The complete workflow is:
 
@@ -503,6 +621,15 @@ Validation Evaluation
         |
         v
 Best Model + Training Checkpoints
+        |
+        v
+Official Test Preprocessing
+        |
+        v
+Official Test Evaluation
+        |
+        v
+Final Evaluation Reports
 ```
 
 Run the stages in order:
@@ -514,6 +641,6 @@ Run the stages in order:
 5. Verify the shuffle report.
 6. Train DistilBERT.
 7. Retain the best model and training checkpoints.
-8. Evaluate the model using the appropriate evaluation dataset.
+8. Prepare the official test dataset and evaluate the selected checkpoint using the official evaluation script.
 
 This workflow provides a documented path from the prepared source data to the final trained DistilBERT model.
