@@ -16,7 +16,7 @@
 | Selected epoch | 3 |
 | Checkpoint label metadata | Verified locally against the project label order |
 | Evaluation status | Official held-out test evaluated; saved artifacts audited |
-| Deployment status | Public browser demo serves an INT8 ONNX export on [Cloudflare Pages](https://issue-intent.pages.dev/); PyTorch checkpoint is not hosted as a public server |
+| Deployment status |Public browser demo serves an INT8 ONNX export on Cloudflare Pages, with model weights hosted on Hugging Face. PyTorch inference and training artifacts are also publicly available in the Hugging Face repository; no public PyTorch inference server is provided. |
 
 The model predicts one intent category from the title and body of a GitHub issue.
 
@@ -224,9 +224,9 @@ Issue text may contain personal information, credentials, logs, or proprietary c
 | Final artifact integrity audit | `src/models/audit_final_evaluation.py` |
 | Detailed test report | `docs/FINAL_EVALUATION_REPORT.md` |
 
-The selected model/tokenizer checkpoint is retained locally outside Git under `~/issue-intent-artifacts/models/distilbert/best/`. Preserved test artifacts are stored separately under `~/issue-intent-artifacts/kaggle-backup/extracted/`.
+The trained model and associated training artifacts are published in the project's [Hugging Face repository](https://huggingface.co/mazenalasas/issue-intent-onnx). The `pytorch/` directory contains the best model weights and tokenizer files, while the `training/` directory contains the resumable training checkpoint, training history, and run configuration. The original dataset must be obtained separately.
 
-These local paths describe the recorded development environment; they are not hosted model download URLs. Reproduction requires obtaining the underlying dataset and checkpoint and using compatible code and library versions. Exact numerical identity across environments is not guaranteed.
+The current pipeline supports repeatable data preparation and deterministic training-data shuffling under compatible inputs and software versions. However, the deterministic shuffle does not recreate the exact historical training order used for the recorded model. Therefore, rerunning training should not be expected to reproduce the exact historical checkpoint or numerical results.
 
 ## 10. Deployment Considerations
 
@@ -235,7 +235,7 @@ The project ships two inference paths, both using the INT8 ONNX export of the se
 - **Browser demo:** a static React app on [Cloudflare Pages](https://issue-intent.pages.dev/) that runs ONNX Runtime Web locally, with weights fetched from [Hugging Face](https://huggingface.co/mazenalasas/issue-intent-onnx).
 - **FastAPI service:** an ONNX-only CPU Docker image (`/health`, `/predict`), verified locally.
 
-The PyTorch checkpoint itself is not hosted publicly. The deployed INT8 graph was evaluated on the first 14,040 official-test rows only (Micro F1 0.881339, Macro F1 0.781291). This is a non-random 9.87% prefix, not a full-test result.
+The PyTorch inference checkpoint and training artifacts are publicly downloadable from the Hugging Face repository, but no public PyTorch inference service is provided. The deployed INT8 graph was evaluated on the first 14,040 official-test rows only (Micro F1 0.881339, Macro F1 0.781291). This is a non-random 9.87% prefix, not a full-test result.
 
 This is a portfolio deployment, not a production system. The table below separates what was verified from what was not done.
 
